@@ -1,0 +1,10 @@
+langchain
+langchain-community
+dashscope
+langchain-openai
+openai
+python-dotenv
+streamlit
+bs4
+faiss-cpu
+pypdf
