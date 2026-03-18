@@ -8,7 +8,7 @@ def dashscope_key_status():
     return rag_config.dashscope_key_status()
 
 
-def ask_gemini(prompt):
+def ask_gemini(prompt, chat_history=None):
     """
     Sends a prompt to the chat model and returns the response content.
 
@@ -18,56 +18,38 @@ def ask_gemini(prompt):
     Returns:
         str: The response content from the chat model.
     """
-    AI_Respose = rag_models.invoke_chat(prompt)
+    final_prompt = rag_pipeline.build_final_prompt(prompt, [], chat_history=chat_history)
+    AI_Respose = rag_models.invoke_chat(final_prompt)
     return AI_Respose.content
 
 
-
-def rag_with_url(target_url, prompt):
-    """
-    Retrieves relevant documents from a target URL and generates an AI response based on the prompt.
-
-    Args:
-        target_url (str): The URL of the target document.
-        prompt (str): The prompt for generating the AI response.
-
-    Returns:
-        str: The generated AI response.
-
-    Raises:
-        Any exceptions that may occur during the execution of the function.
-
-    """
+def chat_with_url(target_url, prompt, chat_history=None, k: int = 4):
     raw_document = rag_loaders.load_from_url(target_url)
     splited_document = rag_pipeline.split_documents(raw_document, chunk_size=1000, chunk_overlap=0)
     vector_store = rag_pipeline.build_vector_store(splited_document, rag_models.get_embeddings())
-    relevant_documents = rag_pipeline.retrieve_relevant_documents(vector_store, prompt)
-    final_prompt = rag_pipeline.build_final_prompt(prompt, relevant_documents)
+    relevant_documents = rag_pipeline.retrieve_relevant_documents(vector_store, prompt, k=k)
+    final_prompt = rag_pipeline.build_final_prompt(prompt, relevant_documents, chat_history=chat_history)
     AI_Respose = rag_models.invoke_chat(final_prompt)
-    return AI_Respose.content
+    return AI_Respose.content, relevant_documents
 
 
-
-def rag_with_pdf(file_path, prompt):
-    
-    """
-    Performs RAG (Retrieval-Augmented Generation) using a PDF file.
-
-    Args:
-        file_path (str): The path to the PDF file.
-        prompt (str): The prompt for the RAG model.
-
-    Returns:
-        tuple: A tuple containing the AI response content and a list of relevant documents.
-
-    Raises:
-        Any specific exceptions that may occur during the execution of the function.
-
-    """
+def chat_with_pdf(file_path, prompt, chat_history=None, k: int = 4):
     raw_document = rag_loaders.load_from_pdf(file_path)
     splited_document = rag_pipeline.split_documents(raw_document, chunk_size=1000, chunk_overlap=0)
     vector_store = rag_pipeline.build_vector_store(splited_document, rag_models.get_embeddings())
-    relevant_documents = rag_pipeline.retrieve_relevant_documents(vector_store, prompt)
-    final_prompt = rag_pipeline.build_final_prompt(prompt, relevant_documents)
+    relevant_documents = rag_pipeline.retrieve_relevant_documents(vector_store, prompt, k=k)
+    final_prompt = rag_pipeline.build_final_prompt(prompt, relevant_documents, chat_history=chat_history)
     AI_Respose = rag_models.invoke_chat(final_prompt)
     return AI_Respose.content, relevant_documents
+
+
+def rag_with_url(target_url, prompt, chat_history=None, return_docs: bool = False, k: int = 4):
+    answer, docs = chat_with_url(target_url, prompt, chat_history=chat_history, k=k)
+    if return_docs:
+        return answer, docs
+    return answer
+
+
+def rag_with_pdf(file_path, prompt, chat_history=None, k: int = 4):
+    return chat_with_pdf(file_path, prompt, chat_history=chat_history, k=k)
+
